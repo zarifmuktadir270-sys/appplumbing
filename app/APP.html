@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Plumbing and Gas | Australia</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --text-color: #f0f0f0;
+            --accent-color: #ccff00; /* Neon Lime */
+            --accent-hover: #b3e600;
+            --secondary-color: #1a1a1a;
+            --border-color: #333;
+            --font-main: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            --cursor-size: 20px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            cursor: none; /* Hide default cursor */
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Noise Texture Overlay */
+        .noise-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Custom Cursor */
+        .cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: var(--cursor-size);
+            height: var(--cursor-size);
+            border: 1px solid var(--accent-color);
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            z-index: 10000;
+            transition: width 0.3s, height 0.3s, background-color 0.3s;
+            mix-blend-mode: difference;
+        }
+
+        .cursor.hovered {
+            width: 50px;
+            height: 50px;
+            background-color: var(--accent-color);
+            border-color: transparent;
+        }
+
+        /* Typography */
+        h1, h2, h3 {
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: -0.02em;
+            line-height: 0.9;
+        }
+
+        h1 {
+            font-size: clamp(3rem, 10vw, 8rem);
+            margin-bottom: 2rem;
+        }
+
+        h2 {
+            font-size: clamp(2rem, 5vw, 4rem);
+            margin-bottom: 2rem;
+        }
+
+        p {
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+            max-width: 600px;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        /* Layout Utilities */
+        .container {
+            width: 90%;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        .section {
+            padding: 8rem 0;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            mix-blend-mode: difference;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 900;
+            letter-spacing: -0.05em;
+        }
+
+        .nav-links a {
+            margin-left: 2rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            position: relative;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0%;
+            height: 2px;
+            background-color: var(--accent-color);
+            transition: width 0.3s ease;
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+
+        /* Hero Section */
+        .hero {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+        }
+
+        .hero-content {
+            z-index: 2;
+        }
+
+        .scroll-indicator {
+            position: absolute;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateY(0) translateX(-50%);}
+            40% {transform: translateY(-10px) translateX(-50%);}
+            60% {transform: translateY(-5px) translateX(-50%);}
+        }
+
+        /* Marquee */
+        .marquee-container {
+            width: 100%;
+            overflow: hidden;
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+            padding: 1rem 0;
+            white-space: nowrap;
+            position: relative;
+        }
+
+        .marquee-content {
+            display: inline-block;
+            animation: marquee 20s linear infinite;
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 1.5rem;
+        }
+
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* Services Grid */
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-top: 4rem;
+        }
+
+        .service-card {
+            background: var(--secondary-color);
+            padding: 3rem 2rem;
+            border: 1px solid transparent;
+            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .service-card:hover {
+            border-color: var(--accent-color);
+            transform: translateY(-10px);
+        }
+
+        .service-card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--accent-color);
+        }
+
+        .service-card .icon {
+            font-size: 2rem;
+            margin-bottom: 1.5rem;
+            display: block;
+        }
+
+        .service-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, transparent 0%, rgba(204, 255, 0, 0.05) 100%);
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+
+        .service-card:hover::before {
+            opacity: 1;
+        }
+
+        /* About Section */
+        .about-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+            align-items: center;
+        }
+
+        .about-image {
+            width: 100%;
+            height: 500px;
+            background: #222;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        
+        /* Abstract visual instead of image */
+        .abstract-visual {
+            width: 200px;
+            height: 200px;
+            border: 10px solid var(--accent-color);
+            border-radius: 50%;
+            position: relative;
+        }
+        
+        .abstract-visual::after {
+            content: '';
+            position: absolute;
+            top: -20px;
+            left: -20px;
+            right: -20px;
+            bottom: -20px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            animation: spin 10s linear infinite;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 4rem;
+            border-top: 1px solid var(--border-color);
+            padding-top: 2rem;
+        }
+
+        .stat-item h4 {
+            font-size: 3rem;
+            color: var(--accent-color);
+            line-height: 1;
+        }
+
+        .stat-item span {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            color: #888;
+        }
+
+        /* Contact Form */
+        .contact-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .input-group {
+            position: relative;
+        }
+
+        .input-group input,
+        .input-group textarea,
+        .input-group select {
+            width: 100%;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 0;
+            color: var(--text-color);
+            font-family: var(--font-main);
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus,
+        .input-group select:focus {
+            border-color: var(--accent-color);
+        }
+
+        .input-group label {
+            position: absolute;
+            top: 1rem;
+            left: 0;
+            color: #666;
+            pointer-events: none;
+            transition: 0.3s ease all;
+        }
+
+        .input-group input:focus + label,
+        .input-group input:valid + label,
+        .input-group textarea:focus + label,
+        .input-group textarea:valid + label {
+            top: -10px;
+            font-size: 0.8rem;
+            color: var(--accent-color);
+        }
+
+        .btn {
+            display: inline-block;
+            background-color: var(--text-color);
+            color: var(--bg-color);
+            padding: 1.2rem 3rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border: none;
+            margin-top: 2rem;
+            transition: all 0.3s ease;
+            width: fit-content;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-color);
+            transform: scale(1.05);
+        }
+
+        /* Footer */
+        footer {
+            padding: 4rem 0;
+            border-top: 1px solid var(--border-color);
+            text-align: center;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .copyright {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* Utility animations */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s ease-out;
+        }
+
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Emergency Floater */
+        .emergency-btn {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background-color: #ff3333;
+            color: white;
+            padding: 1rem 2rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            z-index: 90;
+            box-shadow: 0 4px 15px rgba(255, 51, 51, 0.4);
+            animation: pulse-red 2s infinite;
+            border-radius: 4px;
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(255, 51, 51, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(255, 51, 51, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 51, 51, 0); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 { font-size: 3.5rem; }
+            .about-layout, .contact-layout { grid-template-columns: 1fr; }
+            .stats-grid { flex-direction: column; gap: 2rem; }
+            .nav-links { display: none; } /* Simplified for demo */
+            .cursor { display: none; } /* No custom cursor on touch */
+            * { cursor: auto; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Audio element for click sound (synthesized) -->
+    <div id="audio-context"></div>
+
+    <!-- Noise Overlay -->
+    <div class="noise-overlay"></div>
+
+    <!-- Custom Cursor -->
+    <div class="cursor"></div>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="logo hover-target">APP PLUMBING & GAS</div>
+        <div class="nav-links">
+            <a href="#services" class="hover-target">Services</a>
+            <a href="#about" class="hover-target">About</a>
+            <a href="#contact" class="hover-target">Contact</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="hero section">
+        <div class="container hero-content">
+            <h1 class="reveal">FIXED.<br>FAST.<br>AUSSIE.</h1>
+            <p class="reveal" style="margin: 0 auto; color: #888;">Premium plumbing and gas services across Australia.</p>
+            <div class="scroll-indicator">Scroll Down</div>
+        </div>
+    </header>
+
+    <!-- Marquee -->
+    <div class="marquee-container">
+        <div class="marquee-content">
+            24/7 EMERGENCY SERVICE • FULLY LICENSED • GAS FITTING • HOT WATER SYSTEMS • LEAK DETECTION • MAINTENANCE • 24/7 EMERGENCY SERVICE • FULLY LICENSED • GAS FITTING • HOT WATER SYSTEMS • LEAK DETECTION • MAINTENANCE • 
+        </div>
+    </div>
+
+    <!-- Services Section -->
+    <section id="services" class="section">
+        <div class="container">
+            <h2 class="reveal">Our Expertise</h2>
+            <div class="services-grid">
+                <!-- Service 1 -->
+                <div class="service-card reveal hover-target">
+                    <span class="icon">🔥</span>
+                    <h3>Gas Fitting</h3>
+                    <p>Safe installation and repair of all gas appliances. We ensure your home meets strict Australian safety standards.</p>
+                </div>
+                <!-- Service 2 -->
+                <div class="service-card reveal hover-target">
+                    <span class="icon">💧</span>
+                    <h3>Hot Water</h3>
+                    <p>Instant, storage, and solar hot water systems. Repair or replacement, we keep the showers warm.</p>
+                </div>
+                <!-- Service 3 -->
+                <div class="service-card reveal hover-target">
+                    <span class="icon">🔧</span>
+                    <h3>General Plumbing</h3>
+                    <p>Taps, toilets, pipes, and drains. No job is too small or too complex for our experienced team.</p>
+                </div>
+                <!-- Service 4 -->
+                <div class="service-card reveal hover-target">
+                    <span class="icon">🚨</span>
+                    <h3>Emergency</h3>
+                    <p>Burst pipes at 2am? We operate 24/7. Rapid response times to minimize water damage.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="section">
+        <div class="container">
+            <div class="about-layout">
+                <div class="reveal">
+                    <h2>The App Difference</h2>
+                    <p>We don't just fix pipes; we provide peace of mind. Based in Australia, App Plumbing and Gas combines industrial know-how with modern reliability.</p>
+                    <p>Fully licensed and insured, our team prides itself on punctuality, cleanliness, and transparent pricing. No hidden fees, just quality workmanship.</p>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <h4>15+</h4>
+                            <span>Years Experience</span>
+                        </div>
+                        <div class="stat-item">
+                            <h4>5k+</h4>
+                            <span>Jobs Completed</span>
+                        </div>
+                        <div class="stat-item">
+                            <h4>100%</h4>
+                            <span>Satisfaction</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="about-image reveal">
+                    <div class="abstract-visual"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact" class="section">
+        <div class="container">
+            <div class="contact-layout">
+                <div class="reveal">
+                    <h2>Get a Quote</h2>
+                    <p>Ready to get started? Fill out the form or give us a call. We respond to all enquiries within 2 hours during business hours.</p>
+                    <p><strong>Phone:</strong> <a href="tel:1300123456" class="hover-target" style="color: var(--accent-color);">1300 APP GAS</a></p>
+                    <p><strong>Email:</strong> hello@appplumbing.com.au</p>
+                    <p><strong>Service Areas:</strong> Sydney, Melbourne, Brisbane, Adelaide</p>
+                </div>
+                <div class="reveal">
+                    <form id="contactForm">
+                        <div class="input-group">
+                            <input type="text" id="name" required>
+                            <label for="name">Full Name</label>
+                        </div>
+                        <div class="input-group">
+                            <input type="email" id="email" required>
+                            <label for="email">Email Address</label>
+                        </div>
+                        <div class="input-group">
+                            <select id="service" required>
+                                <option value="" disabled selected></option>
+                                <option value="gas">Gas Fitting</option>
+                                <option value="hotwater">Hot Water</option>
+                                <option value="general">General Plumbing</option>
+                                <option value="emergency">Emergency</option>
+                            </select>
+                            <label for="service">Service Type</label>
+                        </div>
+                        <div class="input-group">
+                            <textarea id="message" rows="4" required></textarea>
+                            <label for="message">Message</label>
+                        </div>
+                        <button type="submit" class="btn hover-target">Send Request</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="footer-links">
+                <a href="#" class="hover-target">Facebook</a>
+                <a href="#" class="hover-target">Instagram</a>
+                <a href="#" class="hover-target">LinkedIn</a>
+            </div>
+            <p class="copyright">&copy; 2025 App Plumbing and Gas. ABN 12 345 678 901. All Rights Reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Emergency Button -->
+    <a href="tel:000" class="emergency-btn hover-target" target="_blank">Emergency: 000</a>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Custom Cursor Logic
+            const cursor = document.querySelector('.cursor');
+            const hoverTargets = document.querySelectorAll('.hover-target');
+
+            document.addEventListener('mousemove', (e) => {
+                cursor.style.left = e.clientX + 'px';
+                cursor.style.top = e.clientY + 'px';
+            });
+
+            hoverTargets.forEach(target => {
+                target.addEventListener('mouseenter', () => {
+                    cursor.classList.add('hovered');
+                });
+                target.addEventListener('mouseleave', () => {
+                    cursor.classList.remove('hovered');
+                });
+            });
+
+            // Scroll Reveal Animation
+            const reveals = document.querySelectorAll('.reveal');
+
+            const revealOnScroll = () => {
+                const windowHeight = window.innerHeight;
+                const elementVisible = 150;
+
+                reveals.forEach((reveal) => {
+                    const elementTop = reveal.getBoundingClientRect().top;
+                    if (elementTop < windowHeight - elementVisible) {
+                        reveal.classList.add('active');
+                    }
+                });
+            };
+
+            window.addEventListener('scroll', revealOnScroll);
+            // Trigger once on load
+            revealOnScroll();
+
+            // Smooth Scroll for Anchors
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+
+            // Form Handling
+            const form = document.getElementById('contactForm');
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const btn = form.querySelector('button');
+                const originalText = btn.innerText;
+                
+                btn.innerText = 'Sent!';
+                btn.style.backgroundColor = 'var(--accent-color)';
+                
+                setTimeout(() => {
+                    form.reset();
+                    btn.innerText = originalText;
+                    btn.style.backgroundColor = '';
+                }, 3000);
+            });
+
+            // Select styling logic (optional enhancement for standard select)
+            const select = document.getElementById('service');
+            select.addEventListener('change', function() {
+                if(this.value) {
+                    this.style.color = 'var(--text-color)';
+                }
+            });
+        });
+    </script>
+</body>
+</html>
